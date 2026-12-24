@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Vale — an open-world errand</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#1c2b26; font-family: Georgia, 'Times New Roman', serif; }
+  #wrap { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; }
+  .hud { position:absolute; pointer-events:none; color:#fff8ea; text-shadow:0 1px 3px rgba(20,30,20,.55); }
+  #questCard { top:18px; left:18px; max-width:340px; background:rgba(38,32,22,.72); border:1px solid rgba(255,214,150,.45);
+    border-radius:14px; padding:14px 16px 12px; backdrop-filter: blur(4px); box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  #questCard .kicker { font-size:11px; letter-spacing:.28em; color:#ffce8a; text-transform:uppercase; }
+  #questTitle { font-size:21px; margin:3px 0 4px; font-weight:600; }
+  #questText { font-size:14.5px; line-height:1.45; color:#f3e7cf; }
+  #questProg { margin-top:8px; font-size:13px; color:#ffd9a0; }
+  #stats { left:18px; bottom:18px; background:rgba(38,32,22,.66); border:1px solid rgba(255,214,150,.35);
+    border-radius:14px; padding:12px 16px; min-width:230px; backdrop-filter: blur(4px); }
+  .barRow { display:flex; align-items:center; gap:9px; margin:5px 0; font-size:12.5px; letter-spacing:.06em; }
+  .bar { flex:1; height:9px; border-radius:6px; background:rgba(255,255,255,.18); overflow:hidden; }
+  .bar i { display:block; height:100%; border-radius:6px; transition:width .25s; }
+  #hpFill { background:linear-gradient(90deg,#e86a5a,#f49b7a); }
+  #stFill { background:linear-gradient(90deg,#7fc46a,#c4e28a); }
+  #shardLine { font-size:15px; margin-top:7px; color:#ffe3ae; }
+  #minimapBox { top:18px; right:18px; background:rgba(38,32,22,.66); border:1px solid rgba(255,214,150,.4);
+    border-radius:14px; padding:9px; backdrop-filter: blur(4px); box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  #minimapBox .cap { font-size:10.5px; letter-spacing:.24em; text-align:center; color:#ffce8a; margin-top:5px; text-transform:uppercase; }
+  #hint { right:18px; bottom:18px; text-align:right; font-size:13px; line-height:1.65; color:#fdf3dc;
+    background:rgba(38,32,22,.55); border-radius:12px; padding:10px 14px; border:1px solid rgba(255,214,150,.28); }
+  #hint b { color:#ffd9a0; font-weight:600; }
+  #dialog { left:50%; bottom:34px; transform:translateX(-50%); width:min(680px,86vw); background:rgba(43,34,22,.88);
+    border:1px solid rgba(255,214,150,.55); border-radius:16px; padding:16px 20px 14px; display:none;
+    box-shadow:0 16px 44px rgba(0,0,0,.45); }
+  #dialogName { font-size:12px; letter-spacing:.26em; color:#ffce8a; text-transform:uppercase; }
+  #dialogText { font-size:18.5px; line-height:1.5; margin-top:4px; }
+  #dialogNext { font-size:12.5px; color:#e8d3a8; margin-top:8px; text-align:right; }
+  #toast { left:50%; top:9%; transform:translateX(-50%); font-size:26px; letter-spacing:.04em; opacity:0;
+    transition:opacity .5s; text-align:center; }
+  #toast small { display:block; font-size:14px; color:#ffe3ae; letter-spacing:.22em; text-transform:uppercase; margin-top:4px; }
+  #title { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at 50% 38%, rgba(20,34,28,.18), rgba(14,24,20,.62) 78%); color:#fff6e3; text-align:center; }
+  #title .over { letter-spacing:.5em; font-size:13px; color:#ffd9a0; text-transform:uppercase; }
+  #title h1 { font-size:min(92px,11vw); font-weight:600; line-height:1.02; margin:10px 0 6px;
+    text-shadow:0 4px 34px rgba(0,0,0,.55); }
+  #title p { font-size:19px; color:#f6e8cb; max-width:620px; line-height:1.55; padding:0 20px; }
+  #playBtn { pointer-events:auto; margin-top:30px; font-family:inherit; font-size:19px; letter-spacing:.14em;
+    padding:14px 44px; border-radius:999px; border:1px solid #ffd9a0; cursor:pointer; color:#2c2113;
+    background:linear-gradient(180deg,#ffe2ae,#f4b96e); box-shadow:0 12px 34px rgba(0,0,0,.4); }
+  #playBtn:hover { filter:brightness(1.07); }
+  #title .keys { margin-top:20px; font-size:14px; color:#e9d9b8; letter-spacing:.05em; }
+  #bigmap { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(16,24,20,.55); }
+  #bigmap .sheet { background:#f2e3c2; border-radius:10px; padding:16px; box-shadow:0 24px 70px rgba(0,0,0,.55);
+    border:1px solid #c9a86a; }
+  #bigmap .cap { color:#5a4226; text-align:center; font-size:15px; letter-spacing:.3em; margin-top:8px; text-transform:uppercase; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div class="hud" id="questCard">
+    <div class="kicker">✦ Emberfall Errand</div>
+    <div id="questTitle">The Dimming Beacon</div>
+    <div id="questText"></div>
+    <div id="questProg"></div>
+  </div>
+  <div class="hud" id="stats">
+    <div class="barRow"><span>♥&nbsp;VIGOR</span><div class="bar"><i id="hpFill"></i></div></div>
+    <div class="barRow"><span>≋&nbsp;BREATH</span><div class="bar"><i id="stFill"></i></div></div>
+    <div id="shardLine">◆ Ember shards&nbsp; <b id="shardCount">0 / 5</b></div>
+  </div>
+  <div class="hud" id="minimapBox"><canvas id="minimap" width="212" height="154"></canvas><div class="cap">Emberfall Vale</div></div>
+  <div class="hud" id="hint"><b>WASD</b> walk · <b>Shift</b> run<br><b>E</b> talk / gather · <b>F</b> ride cart<br><b>M</b> map · <b>Click</b> walk there</div>
+  <div class="hud" id="dialog"><div id="dialogName"></div><div id="dialogText"></div><div id="dialogNext">Press E ▸</div></div>
+  <div class="hud" id="toast"></div>
+  <div id="bigmap"><div class="sheet"><canvas id="bigmapCanvas" width="860" height="622"></canvas><div class="cap">Emberfall Vale — press M to fold the map</div></div></div>
+  <div id="title">
+    <div class="over">A small open world</div>
+    <h1>Emberfall Vale</h1>
+    <p>The beacon above the vale has gone dark on festival eve. Cross the meadows, gather ember shards,
+       ride the old cart road, and light it again before nightfall.</p>
+    <button id="playBtn">▶&nbsp; Begin the errand</button>
+    <div class="keys">WASD walk · Shift run · E talk &amp; gather · F ride · M map</div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ================= Emberfall Vale =================
+   A complete little open world in one file: a hand-laid valley with a village,
+   river, lake, pinewood, fields, a cart road and a lighthouse; a quest chain,
+   NPCs, a rideable cart, a day that slowly turns to dusk, and a living map. */
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+const mm = document.getElementById('minimap'), mmx = mm.getContext('2d');
+const params = new URLSearchParams(location.search);
+const SHOT = params.get('shot');
+let W = 0, H = 0, DPR = 1;
+function resize(){ DPR = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR; }
+addEventListener('resize', resize); resize();
+
+const WORLD = { w: 3600, h: 2600 };
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const dist = (x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
+let seed = 1234567;
+const rnd = ()=>{ seed = (seed*1103515245 + 12345) & 0x7fffffff; return seed/0x7fffffff; };
+const rr = (a,b)=>a + rnd()*(b-a);
+
+/* ---------- places ---------- */
+const PLACES = [
+  { name:'Millbrook Village', x:760,  y:1660 },
+  { name:'The Old Mill',      x:520,  y:1420 },
+  { name:'Willow Ford',       x:1620, y:1740 },
+  { name:'Pinewood Shrine',   x:1180, y:760  },
+  { name:'Sunfield Farm',     x:2260, y:1880 },
+  { name:'Harbor of Reeds',   x:2980, y:2060 },
+  { name:'Emberfall Beacon',  x:3120, y:560  },
+  { name:'Standing Stones',   x:1960, y:640  },
+];
+const HOUSES = [
+  {x:640,y:1580,w:150,h:104,roof:'#a84f35',wall:'#f3e2c2',label:'Mira’s bakery'},
+  {x:880,y:1560,w:132,h:96, roof:'#7a5a38',wall:'#efe0c4'},
+  {x:720,y:1820,w:142,h:100,roof:'#96603a',wall:'#f6e8cc'},
+  {x:960,y:1800,w:120,h:90, roof:'#a84f35',wall:'#f1dfbc'},
+  {x:520,y:1780,w:118,h:88, roof:'#6f7d4a',wall:'#eee3c6'},
+  {x:2260,y:1820,w:170,h:112,roof:'#8a5a34',wall:'#f4e4c0',label:'Sunfield barn'},
+  {x:2470,y:1960,w:120,h:88, roof:'#a84f35',wall:'#f1dfbc'},
+  {x:2920,y:1980,w:136,h:96, roof:'#54677a',wall:'#ece2cc',label:'Harbor store'},
+  {x:3120,y:2120,w:118,h:86, roof:'#7a5a38',wall:'#f3e2c2'},
+];
+const NPCS = [
+  { id:'mira',  name:'Mira the Baker',  x:760, y:1700, hue:'#c95d43', home:[760,1700], wander:70,
+    lines:["Oh, thank goodness — the beacon went dark an hour ago, and the festival boats come in at dusk.",
+           "Ember shards fell in the meadows when it sputtered out. Gather five, would you? They glow like banked coals.",
+           "Then take my cart — it's by the bakery. The road runs east, over Willow Ford, all the way to the beacon hill."] },
+  { id:'tomas', name:'Old Tomas',       x:560, y:1500, hue:'#5d7a8c', home:[560,1500], wander:50,
+    lines:["Mind the ford stones, they're slick after rain. Cart handles them fine if you keep her steady.",
+           "I lit that beacon forty years. Keeper Wren up there will know what to do with your shards."] },
+  { id:'pip',   name:'Pip',             x:860, y:1760, hue:'#7a9a4e', home:[860,1760], wander:120,
+    lines:["I saw a shard land by the standing stones! And one near the shrine. And maybe in the lake reeds…",
+           "When the beacon lights, we get honey cakes. That's the rule. Mira said."] },
+  { id:'fern',  name:'Fern of Sunfield',x:2340,y:1920, hue:'#b98a3c', home:[2340,1920], wander:80,
+    lines:["Road's good all the way to the harbor. If you're heading to the beacon, cut north at the stones.",
+           "Shards? One rolled into my wheat. Take it — it was scaring the hens."] },
+  { id:'wren',  name:'Keeper Wren',     x:3000,y:720,  hue:'#6a5a8c', home:[3000,720], wander:40,
+    lines:["You climbed all this way with embers in your pocket. The vale chooses its couriers well.",
+           "Set them in the brazier, friend. Let's give the festival boats a light to come home to."] },
+  { id:'sella', name:'Sella the Fisher',x:3000,y:2160, hue:'#4e7a74', home:[3000,2160], wander:60,
+    lines:["Boats are waiting out past the reeds for that light. No pressure, courier.",
+           "Caught a shard in my net this morning. Shiniest fish I ever threw back — it's by the crates."] },
+];
+const SHARD_SPOTS = [
+  [1180,860],[1960,720],[1620,1560],[2380,1760],[3020,2240],[880,1180],[2660,1180],[1420,2060]
+];
+const TREES = [], ROCKS = [], FLOWERS = [], GRASS = [], LAMPS = [], CRATES = [], FENCES = [];
+function scatter(){
+  const clearOf = (x,y)=>{
+    for (const pl of PLACES) if (Math.hypot(x-pl.x,y-pl.y)<235) return false;
+    if (Math.hypot((x-800)/360,(y-1700)/250)<1) return false;          // village green
+    if (Math.abs(y-1740)<105 && x>500 && x<3300) return false;          // east road
+    if (Math.abs(x-1980)<105 && y>560 && y<1950) return false;          // north road
+    if (Math.abs(y-620)<110 && x>1900) return false;                    // beacon road
+    if (Math.abs(x-1660)<105 && y>300 && y<2150) return false;          // river
+    if (Math.hypot((x-2720)/680,(y-2300)/390)<1) return false;          // lake
+    return true;
+  };
+  for (let i=0;i<520 && TREES.length<250;i++){
+    const x=rr(80,WORLD.w-80), y=rr(80,WORLD.h-80);
+    if (!clearOf(x,y)) continue;
+    const pine = (x<1700 && y<1150) || rnd()<0.35;
+    TREES.push({x,y,s:rr(.55,1.0),pine,ph:rnd()*6.28});
+  }
+  for (let i=0;i<90;i++) ROCKS.push({x:rr(60,WORLD.w-60),y:rr(60,WORLD.h-60),s:rr(.5,1.5),ph:rnd()*6.28});
+  for (let i=0;i<900;i++) FLOWERS.push({x:rr(40,WORLD.w-40),y:rr(40,WORLD.h-40),c:['#f6c453','#ef8fb5','#fff3d6','#c39bd3'][i%4],ph:rnd()*6.28});
+  for (let i=0;i<1400;i++) GRASS.push({x:rr(30,WORLD.w-30),y:rr(30,WORLD.h-30),ph:rnd()*6.28});
+  [[700,1660],[900,1680],[1620,1700],[2260,1900],[2980,2040],[3060,700]].forEach(p=>LAMPS.push({x:p[0],y:p[1]}));
+  for (let i=0;i<16;i++) CRATES.push({x:rr(2840,3200),y:rr(2020,2260),s:rr(.8,1.2)});
+}
+scatter();
+
+/* ---------- terrain, painted once ---------- */
+const terr = document.createElement('canvas'); terr.width = WORLD.w/2; terr.height = WORLD.h/2;
+(function paintTerrain(){
+  const g = terr.getContext('2d'); g.scale(.5,.5);
+  const base = g.createLinearGradient(0,0,WORLD.w,WORLD.h);
+  base.addColorStop(0,'#8fbf6d'); base.addColorStop(.45,'#a8c96f'); base.addColorStop(1,'#c9cf7d');
+  g.fillStyle = base; g.fillRect(0,0,WORLD.w,WORLD.h);
+  // meadow mottling
+  for (let i=0;i<2600;i++){
+    g.fillStyle = ['rgba(255,246,190,.10)','rgba(70,130,60,.10)','rgba(190,215,120,.12)'][i%3];
+    g.beginPath(); g.ellipse(rr(0,WORLD.w),rr(0,WORLD.h),rr(30,150),rr(16,70),rnd()*3,0,7); g.fill();
+  }
+  // pinewood floor, north-west
+  let grd = g.createRadialGradient(950,620,80,950,620,980);
+  grd.addColorStop(0,'rgba(46,92,58,.55)'); grd.addColorStop(1,'rgba(46,92,58,0)');
+  g.fillStyle=grd; g.fillRect(0,0,2100,1700);
+  // wheat fields, south-east
+  g.save(); g.translate(2380,2050); g.rotate(-.06);
+  for (let rI=0;rI<3;rI++) for (let cI=0;cI<3;cI++){
+    g.fillStyle = ['#e5c26a','#dcb356','#eed084'][(rI+cI)%3];
+    g.fillRect(cI*300-450, rI*190-280, 284, 174);
+    g.strokeStyle='rgba(150,110,40,.35)'; g.lineWidth=2;
+    for (let l=0;l<9;l++){ g.beginPath(); g.moveTo(cI*300-450, rI*190-280+l*20); g.lineTo(cI*300-166, rI*190-280+l*20); g.stroke(); }
+  }
+  g.restore();
+  // lake, south-west of harbor
+  grd = g.createRadialGradient(2720,2280,40,2720,2280,560);
+  grd.addColorStop(0,'#7fc4c9'); grd.addColorStop(.8,'#5fa8b5'); grd.addColorStop(1,'rgba(95,168,181,0)');
+  g.fillStyle=grd; g.beginPath(); g.ellipse(2720,2300,620,330,-.15,0,7); g.fill();
+  // river from north hills to the lake
+  g.lineCap='round';
+  const river = [[1750,-40],[1680,420],[1780,820],[1640,1240],[1660,1680],[1900,1980],[2280,2200],[2620,2280]];
+  for (const [wdt,col] of [[118,'#6fb3ba'],[88,'#84c6cc'],[46,'rgba(200,238,240,.55)']]){
+    g.strokeStyle=col; g.lineWidth=wdt; g.beginPath();
+    g.moveTo(river[0][0],river[0][1]);
+    for (let i=1;i<river.length-1;i++){
+      const xc=(river[i][0]+river[i+1][0])/2, yc=(river[i][1]+river[i+1][1])/2;
+      g.quadraticCurveTo(river[i][0],river[i][1],xc,yc);
+    }
+    g.stroke();
+  }
+  // sandy banks + ford stones
+  g.fillStyle='rgba(238,220,170,.8)';
+  for (let i=0;i<26;i++){ g.beginPath(); g.ellipse(1620+rr(-90,90),1740+rr(-46,46),rr(14,34),rr(8,18),rnd()*3,0,7); g.fill(); }
+  // the cart road: village -> ford -> farm -> harbor, and north to the beacon
+  const roads = [
+    [[760,1700],[1150,1760],[1620,1740],[1980,1840],[2320,1900],[2680,1980],[2980,2060]],
+    [[1980,1840],[2000,1300],[1960,760],[2380,640],[2780,600],[3080,620]],
+    [[760,1700],[640,1500],[540,1440]],
+  ];
+  for (const road of roads){
+    for (const [wdt,col] of [[64,'rgba(196,164,110,.85)'],[46,'#d9bd8a'],[30,'#e6cf9f']]){
+      g.strokeStyle=col; g.lineWidth=wdt; g.beginPath(); g.moveTo(road[0][0],road[0][1]);
+      for (let i=1;i<road.length-1;i++){
+        const xc=(road[i][0]+road[i+1][0])/2, yc=(road[i][1]+road[i+1][1])/2;
+        g.quadraticCurveTo(road[i][0],road[i][1],xc,yc);
+      }
+      g.lineTo(road[road.length-1][0],road[road.length-1][1]); g.stroke();
+    }
+    g.strokeStyle='rgba(140,105,60,.4)'; g.lineWidth=3; g.setLineDash([26,34]);
+    g.beginPath(); g.moveTo(road[0][0],road[0][1]);
+    for (const p of road.slice(1)) g.lineTo(p[0],p[1]);
+    g.stroke(); g.setLineDash([]);
+  }
+  // village green + plaza
+  g.fillStyle='rgba(240,224,180,.9)'; g.beginPath(); g.ellipse(800,1700,300,190,0,0,7); g.fill();
+  g.fillStyle='rgba(210,185,135,.9)'; g.beginPath(); g.ellipse(800,1700,150,92,0,0,7); g.fill();
+  // beacon hill
+  grd = g.createRadialGradient(3120,560,30,3120,560,520);
+  grd.addColorStop(0,'rgba(226,205,160,.95)'); grd.addColorStop(.55,'rgba(190,190,130,.55)'); grd.addColorStop(1,'rgba(190,190,130,0)');
+  g.fillStyle=grd; g.beginPath(); g.ellipse(3120,580,560,430,0,0,7); g.fill();
+  // northern hills shading
+  for (let i=0;i<14;i++){
+    const x=200+i*250+rr(-60,60), y=rr(60,240), s=rr(180,320);
+    const hg=g.createLinearGradient(x,y-s,x,y+s);
+    hg.addColorStop(0,'rgba(120,150,110,.0)'); hg.addColorStop(.5,'rgba(110,145,105,.5)'); hg.addColorStop(1,'rgba(90,125,90,.65)');
+    g.fillStyle=hg; g.beginPath(); g.moveTo(x-s,y+s*.6); g.lineTo(x,y-s); g.lineTo(x+s,y+s*.6); g.closePath(); g.fill();
+    g.fillStyle='rgba(255,252,240,.85)';
+    g.beginPath(); g.moveTo(x-s*.22,y-s*.62); g.lineTo(x,y-s); g.lineTo(x+s*.22,y-s*.62); g.lineTo(x+s*.08,y-s*.5); g.lineTo(x,y-s*.58); g.lineTo(x-s*.08,y-s*.5); g.closePath(); g.fill();
+  }
+})();
+
+/* ---------- state ---------- */
+const player = { x:800, y:1760, vx:0, vy:0, dir:1, face:0, walk:0, hp:100, st:100, riding:false, name:'Wren’s courier' };
+const cart = { x:700, y:1660, dir:1, angle:0 };
+const shards = SHARD_SPOTS.map(p=>({x:p[0],y:p[1],got:false,ph:rnd()*6.28}));
+const keys = {};
+let started = false, quest = 0, shardCount = 0, beaconLit = false, finished = false;
+let dayT = 0.32;                 // 0 dawn … 1 night
+let camX = player.x, camY = player.y, time = 0, dialog = null, toastTimer = 0;
+let clickTarget = null, mapOpen = false, muted = false;
+const particles = [], birds = [], clouds = [];
+for (let i=0;i<14;i++) clouds.push({x:rr(0,WORLD.w),y:rr(0,WORLD.h),s:rr(.7,1.7),v:rr(4,11)});
+for (let i=0;i<9;i++) birds.push({x:rr(0,WORLD.w),y:rr(200,1200),ph:rnd()*6.28,v:rr(26,44)});
+
+const QUESTS = [
+  { title:'The Dimming Beacon', text:'Speak with Mira at the bakery in Millbrook Village.', target:()=>NPCS[0], prog:'' },
+  { title:'Embers in the Meadow', text:'Gather 5 ember shards scattered across the vale. They glow amber.', target:()=>nearestShard(), prog:()=>`◆ ${shardCount} of 5 shards gathered` },
+  { title:'The Cart Road East', text:'Take Mira’s cart (F) and follow the road east, over Willow Ford, then north to the beacon hill.', target:()=>({x:3080,y:640}), prog:'' },
+  { title:'Light the Beacon', text:'Give the shards to Keeper Wren and set them in the brazier.', target:()=>NPCS[4], prog:'' },
+  { title:'Festival Eve', text:'The beacon burns again. Ride home to Millbrook and tell Mira.', target:()=>NPCS[0], prog:'' },
+  { title:'Errand Complete ✦', text:'The boats are coming home by your light. The vale is yours to wander.', target:null, prog:'' },
+];
+function nearestShard(){
+  let best=null, bd=1e9;
+  for (const s of shards) if (!s.got){ const d=dist(player.x,player.y,s.x,s.y); if (d<bd){bd=d;best=s;} }
+  return best || {x:player.x,y:player.y};
+}
+
+/* ---------- audio: tiny synth, no files ---------- */
+let AC = null;
+function tone(f, d=.14, type='sine', vol=.06, slide=0){
+  if (muted) return;
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type; o.frequency.value=f;
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide), AC.currentTime+d);
+    g.gain.setValueAtTime(vol, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+d);
+    o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+d);
+  }catch(e){}
+}
+const sfx = {
+  shard(){ tone(880,.16,'sine',.07); setTimeout(()=>tone(1318,.22,'sine',.06),70); },
+  talk(){ tone(520,.09,'triangle',.05); },
+  quest(){ [523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.24,'triangle',.06),i*110)); },
+  beacon(){ [392,523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.5,'sine',.07),i*150)); },
+  cart(){ tone(180,.12,'triangle',.05,-60); },
+};
+
+/* ---------- input ---------- */
+addEventListener('keydown', e=>{
+  keys[e.key.toLowerCase()] = true;
+  if (!started && (e.key==='Enter' || e.key===' ')) startGame();
+  if (e.key.toLowerCase()==='m' && started) toggleMap();
+  if (e.key.toLowerCase()==='e' && started) interact();
+  if (e.key.toLowerCase()==='f' && started) toggleRide();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();
+});
+addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+cv.addEventListener('pointerdown', e=>{
+  if (!started || mapOpen) return;
+  const wx = camX + (e.clientX - W/2), wy = camY + (e.clientY - H/2);
+  clickTarget = { x:clamp(wx,40,WORLD.w-40), y:clamp(wy,40,WORLD.h-40) };
+  burst(clickTarget.x, clickTarget.y, '#ffe3ae', 8, 40);
+});
+document.getElementById('playBtn').addEventListener('click', startGame);
+function startGame(){
+  if (started) return; started = true;
+  document.getElementById('title').style.display = 'none';
+  toast('Millbrook Village','Festival eve · the beacon is dark');
+  sfx.quest();
+}
+function toggleMap(){
+  mapOpen = !mapOpen;
+  document.getElementById('bigmap').style.display = mapOpen ? 'flex' : 'none';
+  if (mapOpen) drawBigMap();
+}
+function toast(main, sub){
+  const t = document.getElementById('toast');
+  t.innerHTML = main + (sub ? `<small>${sub}</small>` : '');
+  t.style.opacity = 1; toastTimer = 3.2;
+}
+function burst(x,y,color,n=14,spd=90){
+  for (let i=0;i<n;i++){
+    const a=rnd()*6.28, v=rr(.3,1)*spd;
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-30,life:rr(.5,1.1),t:0,color,r:rr(2,4.5)});
+  }
+}
+
+/* ---------- interaction & quests ---------- */
+function showDialog(name, text){
+  dialog = { name, text };
+  const d = document.getElementById('dialog');
+  document.getElementById('dialogName').textContent = name;
+  document.getElementById('dialogText').textContent = text;
+  d.style.display = 'block'; sfx.talk();
+}
+function hideDialog(){ dialog = null; document.getElementById('dialog').style.display='none'; }
+function setQuest(q){
+  quest = q; updateQuestCard(); sfx.quest();
+  const Q = QUESTS[q];
+  toast(Q.title, 'New errand');
+}
+function updateQuestCard(){
+  const Q = QUESTS[quest];
+  document.getElementById('questTitle').textContent = Q.title;
+  document.getElementById('questText').textContent = Q.text;
+  document.getElementById('questProg').textContent = typeof Q.prog==='function' ? Q.prog() : Q.prog;
+  document.getElementById('shardCount').textContent = `${shardCount} / 5`;
+}
+function interact(){
+  if (dialog){ hideDialog(); return; }
+  // shards first
+  for (const s of shards){
+    if (!s.got && dist(player.x,player.y,s.x,s.y) < 64){
+      s.got = true; shardCount++;
+      burst(s.x,s.y,'#ffb347',22,120); sfx.shard();
+      toast('Ember shard gathered', `${shardCount} of 5`);
+      if (quest===1 && shardCount>=5) setQuest(2); else updateQuestCard();
+      return;
+    }
+  }
+  // beacon brazier
+  if (quest===3 && dist(player.x,player.y,3120,560) < 130 && shardCount>=5){
+    beaconLit = true; sfx.beacon();
+    burst(3120,470,'#ffcf7a',70,190);
+    showDialog('Keeper Wren', 'There it is. Look at that light roll over the water… the boats will see it for miles. Go on home, courier — Mira will have honey cakes with your name on them.');
+    setQuest(4); return;
+  }
+  // NPCs
+  for (const n of NPCS){
+    if (dist(player.x,player.y,n.x,n.y) < 86){
+      if (n.id==='mira' && quest===0){
+        showDialog(n.name, n.lines.join(' ')); setQuest(1); return;
+      }
+      if (n.id==='mira' && quest===4){
+        showDialog(n.name, 'You did it! Look — the whole vale is lit, and here come the boats. Honey cakes, courier, as many as you can carry. The festival is saved.');
+        finished = true; setQuest(5); burst(player.x,player.y-40,'#ffd98a',60,160); return;
+      }
+      if (n.id==='wren' && quest===2){
+        showDialog(n.name, n.lines.join(' ')); setQuest(3); return;
+      }
+      showDialog(n.name, n.lines[Math.floor(rnd()*n.lines.length)]);
+      return;
+    }
+  }
+}
+function toggleRide(){
+  if (player.riding){
+    player.riding = false;
+    player.x = cart.x + 44; player.y = cart.y + 26;
+    toast('You hop down','');
+  } else if (dist(player.x,player.y,cart.x,cart.y) < 96){
+    player.riding = true; clickTarget = null; sfx.cart();
+    toast('Mira’s cart','Faster on the road · F to hop down');
+    if (quest===1 && shardCount>=5) setQuest(2);
+  } else {
+    toast('The cart is elsewhere','Look for it by the bakery');
+  }
+}
+/* ---------- drawing helpers ---------- */
+function shadow(x,y,rx,ry,a=.22){
+  ctx.fillStyle=`rgba(30,45,28,${a})`;
+  ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill();
+}
+function drawTree(t){
+  const sway = Math.sin(time*1.1 + t.ph)*2.2;
+  shadow(t.x, t.y+6, 30*t.s, 10*t.s, .2);
+  ctx.strokeStyle='#6b4a2c'; ctx.lineWidth=7*t.s; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(t.x,t.y+6); ctx.lineTo(t.x+sway*.4,t.y-34*t.s); ctx.stroke();
+  if (t.pine){
+    for (let i=0;i<3;i++){
+      const w=(58-i*14)*t.s, y=t.y-(30+i*30)*t.s;
+      ctx.fillStyle=['#2e5d3a','#357047','#3f7f4f'][i];
+      ctx.beginPath();
+      ctx.moveTo(t.x-w/2+sway*(i+1)*.5,y); ctx.lineTo(t.x+sway*(i+1)*.5,y-52*t.s); ctx.lineTo(t.x+w/2+sway*(i+1)*.5,y);
+      ctx.closePath(); ctx.fill();
+    }
+  } else {
+    const blobs=[[0,-66,33],[-25,-50,24],[25,-50,24],[-12,-80,22],[14,-82,21]];
+    for (const [dx,dy,r] of blobs){
+      const g=ctx.createRadialGradient(t.x+dx*t.s-8,t.y+dy*t.s-10,4,t.x+dx*t.s,t.y+dy*t.s,r*t.s);
+      g.addColorStop(0,'#8fca6d'); g.addColorStop(1,'#4d8a46');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(t.x+dx*t.s+sway,t.y+dy*t.s,r*t.s,0,7); ctx.fill();
+    }
+    ctx.fillStyle='rgba(255,214,120,.75)';
+    for (let i=0;i<5;i++){ ctx.beginPath(); ctx.arc(t.x+Math.sin(t.ph+i*2.4)*34*t.s, t.y-70*t.s+Math.cos(t.ph+i*1.7)*22*t.s, 3.2,0,7); ctx.fill(); }
+  }
+}
+function drawHouse(h){
+  shadow(h.x+h.w/2, h.y+h.h+10, h.w*.58, 16, .25);
+  ctx.fillStyle=h.wall; ctx.fillRect(h.x,h.y,h.w,h.h);
+  ctx.fillStyle='rgba(120,85,45,.25)'; ctx.fillRect(h.x,h.y+h.h-14,h.w,14);
+  // timber frame
+  ctx.strokeStyle='rgba(110,76,42,.55)'; ctx.lineWidth=4;
+  ctx.strokeRect(h.x+2,h.y+2,h.w-4,h.h-4);
+  ctx.beginPath(); ctx.moveTo(h.x+h.w/2,h.y); ctx.lineTo(h.x+h.w/2,h.y+h.h); ctx.stroke();
+  // roof
+  const g=ctx.createLinearGradient(h.x,h.y-56,h.x,h.y+8);
+  g.addColorStop(0,h.roof); g.addColorStop(1,'#5f3a26');
+  ctx.fillStyle=g; ctx.beginPath();
+  ctx.moveTo(h.x-16,h.y+6); ctx.lineTo(h.x+h.w/2,h.y-58); ctx.lineTo(h.x+h.w+16,h.y+6); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(60,35,20,.5)'; ctx.lineWidth=3;
+  for (let i=1;i<4;i++){ ctx.beginPath();
+    ctx.moveTo(h.x-16+i*(h.w+32)/8, h.y+6-i*15.5); ctx.lineTo(h.x+h.w+16-i*(h.w+32)/8, h.y+6-i*15.5); ctx.stroke(); }
+  // chimney + smoke
+  ctx.fillStyle='#8a7a68'; ctx.fillRect(h.x+h.w-34,h.y-52,16,34);
+  ctx.fillStyle='rgba(255,255,255,.4)';
+  for (let i=0;i<3;i++){
+    const sy=h.y-60-((time*16+i*17)%48), sx=h.x+h.w-26+Math.sin(time+i*2)*6+((time*16+i*17)%48)*.25;
+    ctx.beginPath(); ctx.arc(sx,sy,6+i*3.4,0,7); ctx.fill();
+  }
+  // door + glowing windows
+  ctx.fillStyle='#6b4426'; ctx.fillRect(h.x+h.w/2-13,h.y+h.h-46,26,46);
+  ctx.fillStyle='#ffd98a'; ctx.beginPath(); ctx.arc(h.x+h.w/2+7,h.y+h.h-23,2.6,0,7); ctx.fill();
+  for (const wx of [h.x+18, h.x+h.w-42]){
+    ctx.fillStyle= dayT>.55 ? '#ffca6a' : '#bfe0e8';
+    ctx.fillRect(wx,h.y+30,24,26);
+    ctx.strokeStyle='#6b4426'; ctx.lineWidth=3; ctx.strokeRect(wx,h.y+30,24,26);
+    ctx.beginPath(); ctx.moveTo(wx+12,h.y+30); ctx.lineTo(wx+12,h.y+56); ctx.stroke();
+  }
+  if (h.label){
+    ctx.font='600 15px Georgia'; ctx.textAlign='center';
+    ctx.fillStyle='rgba(255,248,234,.92)';
+    ctx.fillText(h.label, h.x+h.w/2, h.y-70);
+  }
+}
+function drawPerson(x,y,hue,dir,walk,opts={}){
+  const bob = walk>0 ? Math.abs(Math.sin(walk))*3.4 : Math.sin(time*2+x)*.7;
+  const legSwing = walk>0 ? Math.sin(walk)*9 : 0;
+  shadow(x,y+4,17,6,.28);
+  ctx.lineCap='round';
+  // legs
+  ctx.strokeStyle=opts.legs||'#4a3b2c'; ctx.lineWidth=7;
+  ctx.beginPath(); ctx.moveTo(x-4,y-22-bob); ctx.lineTo(x-4+legSwing,y-2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+5,y-22-bob); ctx.lineTo(x+5-legSwing,y-2); ctx.stroke();
+  // cloak / dress
+  const g=ctx.createLinearGradient(x,y-62,x,y-16);
+  g.addColorStop(0,hue); g.addColorStop(1,shade(hue,-38));
+  ctx.fillStyle=g; ctx.beginPath();
+  ctx.moveTo(x-13,y-16-bob); ctx.quadraticCurveTo(x-15,y-52-bob,x-7,y-60-bob);
+  ctx.lineTo(x+8,y-60-bob); ctx.quadraticCurveTo(x+15,y-50-bob,x+13,y-16-bob);
+  ctx.quadraticCurveTo(x,y-10-bob,x-13,y-16-bob); ctx.fill();
+  // arms
+  ctx.strokeStyle=shade(hue,-18); ctx.lineWidth=6.5;
+  const armSwing = walk>0 ? Math.sin(walk)*7 : 0;
+  ctx.beginPath(); ctx.moveTo(x-10,y-54-bob); ctx.lineTo(x-15*dir,y-30-bob+armSwing); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+10,y-54-bob); ctx.lineTo(x+15*dir,y-30-bob-armSwing); ctx.stroke();
+  // head + hair/hood
+  ctx.fillStyle='#f2c49b'; ctx.beginPath(); ctx.arc(x,y-70-bob,11.5,0,7); ctx.fill();
+  ctx.fillStyle=opts.hair||'#5a3d24';
+  ctx.beginPath(); ctx.arc(x-1*dir,y-74-bob,11.5,Math.PI*.95,Math.PI*2.05); ctx.fill();
+  ctx.fillRect(x-12.5,y-76-bob,5,17); ctx.fillRect(x+7.5,y-76-bob,5,15);
+  ctx.fillStyle='#33241a';
+  ctx.beginPath(); ctx.arc(x+4.5*dir,y-69-bob,1.7,0,7); ctx.fill();
+  if (opts.scarf){
+    ctx.fillStyle='#e8b64c'; ctx.fillRect(x-9,y-61-bob,19,6);
+    ctx.beginPath(); ctx.moveTo(x-8*dir,y-56-bob);
+    ctx.quadraticCurveTo(x-20*dir,y-46-bob+Math.sin(time*5)*3,x-17*dir,y-34-bob);
+    ctx.lineTo(x-8*dir,y-40-bob); ctx.closePath(); ctx.fill();
+  }
+  if (opts.hat){
+    ctx.fillStyle='#3d4a5a'; ctx.beginPath(); ctx.ellipse(x,y-79-bob,16,5,0,0,7); ctx.fill();
+    ctx.fillRect(x-9,y-92-bob,18,14);
+  }
+}
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  let r=(n>>16)+amt, g=((n>>8)&255)+amt, b=(n&255)+amt;
+  r=clamp(r,0,255); g=clamp(g,0,255); b=clamp(b,0,255);
+  return `rgb(${r},${g},${b})`;
+}
+function drawCart(){
+  const {x,y} = cart, d = cart.dir;
+  shadow(x,y+16,64,15,.3);
+  // horse
+  const hx=x+86*d, hy=y-6, trot = player.riding && (keys.w||keys.a||keys.s||keys.d||clickTarget) ? Math.sin(time*11)*5 : 0;
+  ctx.strokeStyle='#5a4030'; ctx.lineWidth=7; ctx.lineCap='round';
+  for (const [lx,ph] of [[-26,0],[24,3.14],[-18,3.14],[30,0]]){
+    ctx.beginPath(); ctx.moveTo(hx+lx*d,hy+8); ctx.lineTo(hx+lx*d+Math.sin(time*11+ph)* (trot?7:0),hy+42); ctx.stroke();
+  }
+  const hg=ctx.createLinearGradient(hx,hy-34,hx,hy+16);
+  hg.addColorStop(0,'#8a6242'); hg.addColorStop(1,'#66452c');
+  ctx.fillStyle=hg; ctx.beginPath(); ctx.ellipse(hx,hy-12,46,24,0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(hx+50*d,hy-38,15,26,d*.5,0,7); ctx.fill();       // neck/head
+  ctx.beginPath(); ctx.ellipse(hx+66*d,hy-30,15,9,d*.35,0,7); ctx.fill();      // muzzle
+  ctx.fillStyle='#3d2a1c';
+  ctx.beginPath(); ctx.moveTo(hx+38*d,hy-62); ctx.lineTo(hx+30*d,hy-34); ctx.lineTo(hx+46*d,hy-40); ctx.closePath(); ctx.fill(); // mane
+  ctx.strokeStyle='#3d2a1c'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(hx-44*d,hy-24); ctx.quadraticCurveTo(hx-58*d,hy+2,hx-52*d,hy+30); ctx.stroke(); // tail
+  ctx.fillStyle='#241812'; ctx.beginPath(); ctx.arc(hx+56*d,hy-44,2.4,0,7); ctx.fill();
+  // shafts + bed
+  ctx.strokeStyle='#7a5a38'; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.moveTo(x+40*d,y+2); ctx.lineTo(hx-30*d,hy+4); ctx.stroke();
+  const bg=ctx.createLinearGradient(x,y-44,x,y+14);
+  bg.addColorStop(0,'#a87c4c'); bg.addColorStop(1,'#7d5834');
+  ctx.fillStyle=bg; ctx.fillRect(x-58,y-34,116,44);
+  ctx.strokeStyle='rgba(70,45,22,.65)'; ctx.lineWidth=3;
+  for (let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(x-58,y-34+i*12); ctx.lineTo(x+58,y-34+i*12); ctx.stroke(); }
+  ctx.strokeRect(x-58,y-34,116,44);
+  // sacks + lantern
+  ctx.fillStyle='#d9c49a'; ctx.beginPath(); ctx.ellipse(x-28,y-40,24,15,0,0,7); ctx.fill();
+  ctx.fillStyle='#c4a878'; ctx.beginPath(); ctx.ellipse(x+16,y-42,27,17,0,0,7); ctx.fill();
+  ctx.fillStyle='#b5502f'; ctx.beginPath(); ctx.ellipse(x+42,y-38,17,12,0,0,7); ctx.fill();
+  // wheels
+  for (const wx of [x-40,x+40]){
+    ctx.strokeStyle='#5a3d22'; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.arc(wx,y+22,21,0,7); ctx.stroke();
+    ctx.lineWidth=3.4;
+    for (let i=0;i<4;i++){
+      const a=cart.angle+i*Math.PI/4;
+      ctx.beginPath(); ctx.moveTo(wx-Math.cos(a)*19,y+22-Math.sin(a)*19);
+      ctx.lineTo(wx+Math.cos(a)*19,y+22+Math.sin(a)*19); ctx.stroke();
+    }
+    ctx.fillStyle='#8a6242'; ctx.beginPath(); ctx.arc(wx,y+22,5,0,7); ctx.fill();
+  }
+  if (player.riding) drawPerson(x-6,y-24,'#2e6f6a',d,0,{scarf:true,hair:'#3a2a1c'});
+}
+function drawLandmarks(){
+  // windmill (old mill)
+  const mx=520,my=1420;
+  shadow(mx,my+8,86,18,.25);
+  const g=ctx.createLinearGradient(mx-56,my-190,mx+56,my);
+  g.addColorStop(0,'#e8dcc0'); g.addColorStop(1,'#c9b48c');
+  ctx.fillStyle=g; ctx.beginPath();
+  ctx.moveTo(mx-58,my); ctx.lineTo(mx-34,my-196); ctx.lineTo(mx+34,my-196); ctx.lineTo(mx+58,my); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#7a4a30'; ctx.beginPath();
+  ctx.moveTo(mx-44,my-192); ctx.lineTo(mx,my-246); ctx.lineTo(mx+44,my-192); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#5a3d22'; ctx.fillRect(mx-14,my-58,28,58);
+  ctx.fillStyle= dayT>.55?'#ffca6a':'#bfe0e8'; ctx.fillRect(mx-11,my-140,22,26);
+  ctx.strokeStyle='#5a3d22'; ctx.lineWidth=3; ctx.strokeRect(mx-11,my-140,22,26);
+  ctx.save(); ctx.translate(mx,my-208); ctx.rotate(time*.22);
+  for (let i=0;i<4;i++){
+    ctx.rotate(Math.PI/2);
+    ctx.fillStyle='rgba(250,244,226,.94)';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(13,-14); ctx.lineTo(13,-118); ctx.lineTo(-4,-118); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(110,80,45,.6)'; ctx.lineWidth=2.4; ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle='#5a3d22'; ctx.beginPath(); ctx.arc(mx,my-208,9,0,7); ctx.fill();
+  label(mx,my-272,'The Old Mill');
+  // shrine
+  const sx=1180,sy=760;
+  shadow(sx,sy+8,96,17,.25);
+  ctx.fillStyle='#9a8f7c'; ctx.fillRect(sx-78,sy-8,156,14);
+  ctx.fillRect(sx-62,sy-24,124,16);
+  for (const px of [-52,52]){ ctx.fillStyle='#b5502f'; ctx.fillRect(sx+px-8,sy-128,16,106); }
+  ctx.fillStyle='#8c3f28'; ctx.beginPath();
+  ctx.moveTo(sx-96,sy-122); ctx.quadraticCurveTo(sx,sy-176,sx+96,sy-122);
+  ctx.lineTo(sx+78,sy-106); ctx.quadraticCurveTo(sx,sy-148,sx-78,sy-106); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#5a4632'; ctx.fillRect(sx-30,sy-86,60,62);
+  const sg=ctx.createRadialGradient(sx,sy-58,2,sx,sy-58,42);
+  sg.addColorStop(0,'rgba(255,205,110,.95)'); sg.addColorStop(1,'rgba(255,205,110,0)');
+  ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy-58,42,0,7); ctx.fill();
+  ctx.fillStyle='#ffca6a'; ctx.beginPath(); ctx.arc(sx,sy-58,7+Math.sin(time*6)*1.4,0,7); ctx.fill();
+  label(sx,sy-196,'Pinewood Shrine');
+  // standing stones
+  for (let i=0;i<7;i++){
+    const a=i/7*Math.PI*2, x=1960+Math.cos(a)*128, y=640+Math.sin(a)*74, h=74+((i*37)%44);
+    shadow(x,y+6,30,9,.25);
+    const stg=ctx.createLinearGradient(x-18,y-h,x+18,y);
+    stg.addColorStop(0,'#a9a294'); stg.addColorStop(1,'#6f6a5e');
+    ctx.fillStyle=stg; ctx.beginPath();
+    ctx.moveTo(x-19,y); ctx.lineTo(x-13,y-h); ctx.quadraticCurveTo(x,y-h-13,x+14,y-h);
+    ctx.lineTo(x+19,y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(70,90,60,.55)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(x-12,y-h*.5); ctx.lineTo(x+8,y-h*.72); ctx.stroke();
+  }
+  label(1960,492,'Standing Stones');
+  // beacon lighthouse
+  const bx=3120,by=560;
+  shadow(bx,by+14,110,20,.28);
+  ctx.fillStyle='#b3a888'; ctx.beginPath(); ctx.ellipse(bx,by+6,96,26,0,0,7); ctx.fill();
+  for (let i=0;i<5;i++){
+    const y0=by-i*52, w0=64-i*7;
+    ctx.fillStyle= i%2 ? '#c4503a' : '#f4ead2';
+    ctx.beginPath();
+    ctx.moveTo(bx-w0/2,y0); ctx.lineTo(bx-w0/2+4,y0-52); ctx.lineTo(bx+w0/2-4,y0-52); ctx.lineTo(bx+w0/2,y0);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle='#4a4238'; ctx.fillRect(bx-30,by-282,60,14);
+  for (let i=0;i<7;i++) ctx.fillRect(bx-30+i*10,by-300,4,20);
+  ctx.fillStyle='#332e28'; ctx.fillRect(bx-34,by-304,68,8);
+  // lamp room
+  const lit = beaconLit;
+  const lg=ctx.createRadialGradient(bx,by-326,3,bx,by-326, lit?120:44);
+  lg.addColorStop(0, lit?'rgba(255,220,140,.98)':'rgba(200,210,215,.5)');
+  lg.addColorStop(1,'rgba(255,220,140,0)');
+  ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(bx,by-326,lit?120:44,0,7); ctx.fill();
+  ctx.fillStyle= lit?'#ffd98a':'#9fb4ba'; ctx.fillRect(bx-17,by-344,34,36);
+  ctx.strokeStyle='#332e28'; ctx.lineWidth=4; ctx.strokeRect(bx-17,by-344,34,36);
+  ctx.fillStyle='#8c3f28'; ctx.beginPath();
+  ctx.moveTo(bx-27,by-344); ctx.lineTo(bx,by-382); ctx.lineTo(bx+27,by-344); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#5a3d22'; ctx.fillRect(bx-13,by-52,26,52);
+  if (lit){
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    for (const sgn of [1,-1]){
+      const a = time*.35 + (sgn>0?0:Math.PI);
+      const ex = bx + Math.cos(a)*1250, ey = by-326 + Math.sin(a)*330;
+      const bg2=ctx.createLinearGradient(bx,by-326,ex,ey);
+      bg2.addColorStop(0,'rgba(255,222,150,.34)'); bg2.addColorStop(1,'rgba(255,222,150,0)');
+      ctx.fillStyle=bg2; ctx.beginPath();
+      ctx.moveTo(bx,by-326); ctx.lineTo(ex,ey-95); ctx.lineTo(ex,ey+95); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  label(bx,by-404,'Emberfall Beacon');
+  // harbor: dock + boats
+  ctx.fillStyle='#8a6a44'; ctx.fillRect(3020,2220,330,26);
+  ctx.strokeStyle='rgba(70,45,22,.6)'; ctx.lineWidth=3;
+  for (let i=0;i<9;i++){ ctx.beginPath(); ctx.moveTo(3040+i*38,2220); ctx.lineTo(3040+i*38,2246); ctx.stroke(); }
+  for (const [boatX,boatY,hue,ph] of [[3120,2320,'#c4503a',0],[3300,2380,'#4e7a8c',2],[2960,2400,'#7a9a4e',4]]){
+    const bobY = Math.sin(time*1.3+ph)*4;
+    shadow(boatX,boatY+26+bobY,74,12,.18);
+    ctx.fillStyle=hue; ctx.beginPath();
+    ctx.moveTo(boatX-72,boatY+bobY); ctx.lineTo(boatX+72,boatY+bobY);
+    ctx.lineTo(boatX+46,boatY+30+bobY); ctx.lineTo(boatX-46,boatY+30+bobY); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#5a3d22'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.moveTo(boatX,boatY+bobY); ctx.lineTo(boatX,boatY-108+bobY); ctx.stroke();
+    ctx.fillStyle='rgba(252,246,230,.96)'; ctx.beginPath();
+    ctx.moveTo(boatX+4,boatY-104+bobY); ctx.lineTo(boatX+4,boatY-12+bobY);
+    ctx.quadraticCurveTo(boatX+58,boatY-44+bobY,boatX+4,boatY-104+bobY); ctx.fill();
+    ctx.fillStyle='#e8b64c'; ctx.beginPath();
+    ctx.moveTo(boatX,boatY-108+bobY); ctx.lineTo(boatX+30,boatY-100+bobY); ctx.lineTo(boatX,boatY-92+bobY); ctx.closePath(); ctx.fill();
+  }
+  label(2980,1920,'Harbor of Reeds');
+  label(760,1460,'Millbrook Village');
+  label(2320,1720,'Sunfield Farm');
+  label(1620,1600,'Willow Ford');
+}
+function label(x,y,text){
+  ctx.font='600 17px Georgia'; ctx.textAlign='center';
+  const w=ctx.measureText(text).width+26;
+  ctx.fillStyle='rgba(43,34,22,.55)';
+  ctx.beginPath(); ctx.roundRect(x-w/2,y-17,w,27,13); ctx.fill();
+  ctx.fillStyle='#fff3da'; ctx.fillText(text,x,y+3);
+}
+function drawShard(s){
+  if (s.got) return;
+  const bobY = Math.sin(time*2.4+s.ph)*7;
+  const g=ctx.createRadialGradient(s.x,s.y-26+bobY,2,s.x,s.y-26+bobY,58);
+  g.addColorStop(0,'rgba(255,190,90,.85)'); g.addColorStop(1,'rgba(255,190,90,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(s.x,s.y-26+bobY,58,0,7); ctx.fill();
+  shadow(s.x,s.y+8,20,6,.25);
+  ctx.save(); ctx.translate(s.x,s.y-26+bobY); ctx.rotate(Math.sin(time*1.8+s.ph)*.18);
+  const cg=ctx.createLinearGradient(0,-30,0,26);
+  cg.addColorStop(0,'#ffe6a8'); cg.addColorStop(.5,'#f59b3c'); cg.addColorStop(1,'#c4501f');
+  ctx.fillStyle=cg; ctx.beginPath();
+  ctx.moveTo(0,-32); ctx.lineTo(15,-6); ctx.lineTo(8,26); ctx.lineTo(-9,26); ctx.lineTo(-16,-8);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(255,240,200,.9)'; ctx.lineWidth=2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,-32); ctx.lineTo(0,26); ctx.stroke();
+  ctx.restore();
+  if (dist(player.x,player.y,s.x,s.y)<150){
+    label(s.x,s.y-84,'E · gather ember shard');
+  }
+}
+function drawRoute(){
+  const Q=QUESTS[quest]; if (!Q || !Q.target) return;
+  const t=Q.target(); if (!t) return;
+  ctx.save();
+  ctx.strokeStyle='rgba(255,214,140,.75)'; ctx.lineWidth=4; ctx.setLineDash([4,17]); ctx.lineCap='round';
+  ctx.lineDashOffset = -time*46;
+  ctx.beginPath(); ctx.moveTo(player.x,player.y-14);
+  const mx=(player.x+t.x)/2, my=(player.y+t.y)/2 - 90;
+  ctx.quadraticCurveTo(mx,my,t.x,(t.y??t.y)-20);
+  ctx.stroke(); ctx.setLineDash([]);
+  // beacon marker
+  const bobY=Math.sin(time*3)*7;
+  ctx.fillStyle='#ffd98a';
+  ctx.beginPath(); ctx.moveTo(t.x,t.y-72+bobY); ctx.lineTo(t.x+13,t.y-96+bobY);
+  ctx.lineTo(t.x,t.y-120+bobY); ctx.lineTo(t.x-13,t.y-96+bobY); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(255,217,138,.8)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.ellipse(t.x,t.y+4,30+Math.sin(time*3)*6,10+Math.sin(time*3)*2,0,0,7); ctx.stroke();
+  ctx.restore();
+}
+/* ---------- maps ---------- */
+function paintMap(g, w, h, detailed){
+  const sx=w/WORLD.w, sy=h/WORLD.h;
+  g.fillStyle='#e9d9ae'; g.fillRect(0,0,w,h);
+  g.drawImage(terr,0,0,w,h);
+  g.fillStyle='rgba(242,227,194,.28)'; g.fillRect(0,0,w,h);
+  // roads
+  g.strokeStyle='rgba(146,108,58,.85)'; g.lineWidth=detailed?5:2.4; g.lineCap='round';
+  const roads=[[[760,1700],[1620,1740],[2320,1900],[2980,2060]],[[1980,1840],[1960,760],[3080,620]]];
+  for (const road of roads){ g.beginPath(); g.moveTo(road[0][0]*sx,road[0][1]*sy);
+    for (const p of road.slice(1)) g.lineTo(p[0]*sx,p[1]*sy); g.stroke(); }
+  for (const p of PLACES){
+    g.fillStyle='#8c3f28'; g.beginPath(); g.arc(p.x*sx,p.y*sy,detailed?6:3.4,0,7); g.fill();
+    g.fillStyle='#fff3da'; g.beginPath(); g.arc(p.x*sx,p.y*sy,detailed?2.6:1.6,0,7); g.fill();
+    if (detailed){
+      g.font='600 17px Georgia'; g.textAlign='center'; g.fillStyle='#4a3520';
+      g.fillText(p.name,p.x*sx,p.y*sy-14);
+    }
+  }
+  for (const s of shards) if (!s.got){
+    g.fillStyle='#f59b3c'; g.save(); g.translate(s.x*sx,s.y*sy); g.rotate(Math.PI/4);
+    const r=detailed?6:3.6; g.fillRect(-r/2,-r/2,r,r); g.restore();
+  }
+  const Q=QUESTS[quest];
+  if (Q && Q.target){ const t=Q.target();
+    g.strokeStyle='#c4501f'; g.lineWidth=detailed?3.4:2.2;
+    g.beginPath(); g.arc(t.x*sx,t.y*sy,(detailed?15:9)+Math.sin(time*3)*2.4,0,7); g.stroke();
+  }
+  // player arrow
+  g.save(); g.translate(player.x*sx,player.y*sy); g.rotate(Math.atan2(player.vy,player.vx)||0);
+  g.fillStyle='#1f4d4a'; g.beginPath();
+  const r=detailed?13:8;
+  g.moveTo(r,0); g.lineTo(-r*.75,-r*.6); g.lineTo(-r*.4,0); g.lineTo(-r*.75,r*.6); g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle='rgba(122,90,50,.7)'; g.lineWidth=2; g.strokeRect(1,1,w-2,h-2);
+}
+function drawBigMap(){
+  const c=document.getElementById('bigmapCanvas');
+  paintMap(c.getContext('2d'), c.width, c.height, true);
+}
+
+/* ---------- update ---------- */
+function update(dt){
+  time += dt;
+  if (started && !finished) dayT = clamp(dayT + dt/900, 0, .92);
+  if (toastTimer>0){ toastTimer-=dt; if (toastTimer<=0) document.getElementById('toast').style.opacity=0; }
+  // NPC wander
+  for (const n of NPCS){
+    n.walk = n.walk||0;
+    if (!n.tx || dist(n.x,n.y,n.tx,n.ty)<8 || rnd()<dt*.05){
+      n.tx = n.home[0]+rr(-n.wander,n.wander); n.ty = n.home[1]+rr(-n.wander*.6,n.wander*.6);
+    }
+    const d=dist(n.x,n.y,n.tx,n.ty);
+    if (d>6){ n.x+=(n.tx-n.x)/d*26*dt; n.y+=(n.ty-n.y)/d*26*dt; n.walk+=dt*7; n.dir=(n.tx>n.x)?1:-1; }
+  }
+  // movement
+  let mx=0,my=0;
+  if (started && !dialog && !mapOpen){
+    if (keys.w||keys.arrowup) my-=1;
+    if (keys.s||keys.arrowdown) my+=1;
+    if (keys.a||keys.arrowleft) mx-=1;
+    if (keys.d||keys.arrowright) mx+=1;
+    if ((mx||my)) clickTarget=null;
+    else if (clickTarget){
+      const d=dist(player.x,player.y,clickTarget.x,clickTarget.y);
+      if (d<16) clickTarget=null;
+      else { mx=(clickTarget.x-player.x)/d; my=(clickTarget.y-player.y)/d; }
+    }
+  }
+  const moving = !!(mx||my);
+  const running = (keys.shift) && player.st>2 && moving;
+  let speed = player.riding ? 335 : (running?262:172);
+  // water slows feet, not the cart road
+  const inRiver = Math.abs(player.x-1660)<70 && player.y>1200 && player.y<1960;
+  if (inRiver && !player.riding) speed*=.55;
+  if (moving){
+    const len=Math.hypot(mx,my); mx/=len; my/=len;
+    player.vx=mx*speed; player.vy=my*speed;
+    player.x=clamp(player.x+player.vx*dt,50,WORLD.w-50);
+    player.y=clamp(player.y+player.vy*dt,90,WORLD.h-40);
+    if (mx) player.dir = mx>0?1:-1;
+    player.walk += dt*(running||player.riding?13:9.5);
+    if (player.riding){
+      cart.x=player.x; cart.y=player.y; cart.dir=player.dir;
+      cart.angle += speed*dt/21*(player.dir>0?1:-1);
+      if (rnd()<dt*7) particles.push({x:cart.x-50*cart.dir,y:cart.y+34,vx:rr(-24,24),vy:rr(-42,-12),life:.7,t:0,color:'rgba(220,196,150,.8)',r:rr(3,6)});
+    }
+    if (running) player.st=Math.max(0,player.st-dt*17);
+  } else { player.vx=0; player.vy=0; }
+  if (!running) player.st=Math.min(100,player.st+dt*11);
+  // quest auto-advance: arriving at beacon hill with shards
+  if (quest===2 && dist(player.x,player.y,3080,640)<210){
+    showDialog('Keeper Wren', NPCS[4].lines.join(' '));
+    setQuest(3);
+  }
+  // camera
+  if (!SHOT){
+    const lookX = player.x + player.vx*.32, lookY = player.y + player.vy*.32 - 30;
+    camX = lerp(camX, clamp(lookX, W/2-160, WORLD.w-W/2+160), 1-Math.pow(.0018,dt));
+    camY = lerp(camY, clamp(lookY, H/2-120, WORLD.h-H/2+120), 1-Math.pow(.0018,dt));
+  }
+  // ambient life
+  for (const c of clouds){ c.x+=c.v*dt; if (c.x>WORLD.w+420){c.x=-420;c.y=rr(0,WORLD.h);} }
+  for (const b of birds){ b.x+=b.v*dt; b.y+=Math.sin(time*2+b.ph)*14*dt; if (b.x>WORLD.w+80){b.x=-80;b.y=rr(200,1200);} }
+  for (let i=particles.length-1;i>=0;i--){
+    const p=particles[i]; p.t+=dt;
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=130*dt;
+    if (p.t>p.life) particles.splice(i,1);
+  }
+  if (beaconLit && rnd()<dt*22)
+    particles.push({x:3120+rr(-24,24),y:560-330+rr(-16,16),vx:rr(-16,16),vy:rr(-56,-24),life:rr(.8,1.6),t:0,color:'#ffd98a',r:rr(2,4)});
+  // HUD
+  document.getElementById('hpFill').style.width = player.hp+'%';
+  document.getElementById('stFill').style.width = player.st+'%';
+  if (quest===1) updateQuestCard();
+}
+
+/* ---------- render ---------- */
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  // sky wash beyond the world edge
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#9fc98e'); sky.addColorStop(1,'#6f9a63');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(W/2-camX, H/2-camY);
+  ctx.drawImage(terr,0,0,WORLD.w,WORLD.h);
+  // animated water sparkle on river + lake
+  ctx.fillStyle='rgba(235,252,252,.5)';
+  for (let i=0;i<46;i++){
+    const t=((time*.05)+(i/46))%1;
+    const x=1660+Math.sin(t*22+i)*52, y=t*2100;
+    ctx.beginPath(); ctx.ellipse(x,y,17,3.4,0,0,7); ctx.fill();
+  }
+  for (let i=0;i<26;i++){
+    const x=2720+Math.sin(i*7.3)*430, y=2300+Math.cos(i*5.1)*190;
+    ctx.beginPath(); ctx.ellipse(x,y,22+Math.sin(time*2+i)*7,3.6,0,0,7); ctx.fill();
+  }
+  // flowers + grass tufts (only near camera)
+  for (const f of FLOWERS){
+    if (Math.abs(f.x-camX)>W/2+40||Math.abs(f.y-camY)>H/2+40) continue;
+    ctx.fillStyle=f.c; ctx.beginPath(); ctx.arc(f.x,f.y+Math.sin(time*2+f.ph)*1.4,2.7,0,7); ctx.fill();
+  }
+  ctx.strokeStyle='rgba(74,130,62,.75)'; ctx.lineWidth=2; ctx.lineCap='round';
+  for (const gtuft of GRASS){
+    if (Math.abs(gtuft.x-camX)>W/2+30||Math.abs(gtuft.y-camY)>H/2+30) continue;
+    const sw=Math.sin(time*2.2+gtuft.ph)*2.6;
+    ctx.beginPath();
+    ctx.moveTo(gtuft.x,gtuft.y); ctx.lineTo(gtuft.x-3+sw,gtuft.y-11);
+    ctx.moveTo(gtuft.x+3,gtuft.y); ctx.lineTo(gtuft.x+5+sw,gtuft.y-13);
+    ctx.stroke();
+  }
+  drawRoute();
+  // depth-sorted world
+  const drawables=[];
+  for (const t of TREES) if (Math.abs(t.x-camX)<W/2+180&&Math.abs(t.y-camY)<H/2+260) drawables.push({y:t.y,f:()=>drawTree(t)});
+  for (const r of ROCKS) if (Math.abs(r.x-camX)<W/2+120&&Math.abs(r.y-camY)<H/2+120) drawables.push({y:r.y,f:()=>{
+    shadow(r.x,r.y+5,26*r.s,8*r.s,.22);
+    const g=ctx.createLinearGradient(r.x,r.y-30*r.s,r.x,r.y);
+    g.addColorStop(0,'#b3aa97'); g.addColorStop(1,'#7c7565');
+    ctx.fillStyle=g; ctx.beginPath();
+    ctx.moveTo(r.x-26*r.s,r.y); ctx.lineTo(r.x-14*r.s,r.y-26*r.s); ctx.lineTo(r.x+8*r.s,r.y-34*r.s);
+    ctx.lineTo(r.x+26*r.s,r.y-8*r.s); ctx.lineTo(r.x+20*r.s,r.y); ctx.closePath(); ctx.fill();
+  }});
+  for (const h of HOUSES) drawables.push({y:h.y+h.h,f:()=>drawHouse(h)});
+  for (const c of CRATES) drawables.push({y:c.y,f:()=>{
+    shadow(c.x,c.y+6,26*c.s,8*c.s,.22);
+    ctx.fillStyle='#a87c4c'; ctx.fillRect(c.x-22*c.s,c.y-38*c.s,44*c.s,42*c.s);
+    ctx.strokeStyle='rgba(70,45,22,.7)'; ctx.lineWidth=3;
+    ctx.strokeRect(c.x-22*c.s,c.y-38*c.s,44*c.s,42*c.s);
+    ctx.beginPath(); ctx.moveTo(c.x-22*c.s,c.y-38*c.s); ctx.lineTo(c.x+22*c.s,c.y+4*c.s);
+    ctx.moveTo(c.x+22*c.s,c.y-38*c.s); ctx.lineTo(c.x-22*c.s,c.y+4*c.s); ctx.stroke();
+  }});
+  for (const l of LAMPS) drawables.push({y:l.y,f:()=>{
+    ctx.strokeStyle='#4a3a28'; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(l.x,l.y); ctx.lineTo(l.x,l.y-86); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(l.x,l.y-86); ctx.lineTo(l.x+20,l.y-86); ctx.stroke();
+    const on = dayT>.5;
+    if (on){
+      const g=ctx.createRadialGradient(l.x+22,l.y-72,2,l.x+22,l.y-72,66);
+      g.addColorStop(0,'rgba(255,205,110,.9)'); g.addColorStop(1,'rgba(255,205,110,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(l.x+22,l.y-72,66,0,7); ctx.fill();
+    }
+    ctx.fillStyle=on?'#ffd98a':'#cfd8d2'; ctx.fillRect(l.x+14,l.y-84,16,22);
+    ctx.strokeStyle='#4a3a28'; ctx.lineWidth=2.6; ctx.strokeRect(l.x+14,l.y-84,16,22);
+  }});
+  drawables.push({y:1500,f:drawLandmarks});
+  for (const s of shards) drawables.push({y:s.y,f:()=>drawShard(s)});
+  for (const n of NPCS) drawables.push({y:n.y,f:()=>{
+    drawPerson(n.x,n.y,n.hue,n.dir||1,n.walk||0,{hat:n.id==='tomas',hair:n.id==='pip'?'#8a5a2c':'#4a3220'});
+    if (dist(player.x,player.y,n.x,n.y)<170) label(n.x,n.y-112,n.name);
+    if ((quest===0&&n.id==='mira')||(quest===4&&n.id==='mira')||(quest===3&&n.id==='wren')){
+      ctx.fillStyle='#ffd98a'; ctx.font='700 30px Georgia'; ctx.textAlign='center';
+      ctx.fillText('!',n.x,n.y-124+Math.sin(time*3.4)*5);
+    }
+  }});
+  drawables.push({y:cart.y+30,f:drawCart});
+  if (!player.riding) drawables.push({y:player.y,f:()=>{
+    drawPerson(player.x,player.y,'#2e6f6a',player.dir,(keys.w||keys.a||keys.s||keys.d||clickTarget)?player.walk:0,{scarf:true,hair:'#3a2a1c'});
+    // satchel with shards
+    if (shardCount>0){
+      ctx.fillStyle='#8a5a34'; ctx.beginPath(); ctx.ellipse(player.x-15*player.dir,player.y-34,10,12,0,0,7); ctx.fill();
+      ctx.fillStyle='#ffb347'; ctx.beginPath(); ctx.arc(player.x-15*player.dir,player.y-44,4.4,0,7); ctx.fill();
+    }
+  }});
+  drawables.sort((a,b)=>a.y-b.y);
+  for (const d of drawables) d.f();
+  // particles
+  for (const p of particles){
+    ctx.globalAlpha = clamp(1-p.t/p.life,0,1);
+    ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // cloud shadows
+  ctx.fillStyle='rgba(40,70,50,.13)';
+  for (const c of clouds){
+    if (Math.abs(c.x-camX)>W/2+460) continue;
+    ctx.beginPath(); ctx.ellipse(c.x,c.y,240*c.s,74*c.s,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c.x+130*c.s,c.y+26,160*c.s,54*c.s,0,0,7); ctx.fill();
+  }
+  // birds
+  ctx.strokeStyle='rgba(40,50,45,.75)'; ctx.lineWidth=2.6; ctx.lineCap='round';
+  for (const b of birds){
+    const flap=Math.sin(time*9+b.ph)*6;
+    ctx.beginPath();
+    ctx.moveTo(b.x-11,b.y-flap); ctx.quadraticCurveTo(b.x,b.y+3,b.x,b.y);
+    ctx.quadraticCurveTo(b.x,b.y+3,b.x+11,b.y-flap); ctx.stroke();
+  }
+  ctx.restore();
+  // dusk grading
+  if (dayT>.42){
+    const a=clamp((dayT-.42)*.85,0,.42);
+    const dg=ctx.createLinearGradient(0,0,0,H);
+    dg.addColorStop(0,`rgba(64,52,110,${a})`); dg.addColorStop(.6,`rgba(190,96,60,${a*.55})`); dg.addColorStop(1,`rgba(30,34,74,${a})`);
+    ctx.fillStyle=dg; ctx.fillRect(0,0,W,H);
+  }
+  // vignette
+  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.42,W/2,H/2,Math.max(W,H)*.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(18,26,20,.34)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  paintMap(mmx, mm.width, mm.height, false);
+}
+
+/* ---------- screenshot scenes (real renders, staged states) ---------- */
+function stageShot(){
+  if (!SHOT) return;
+  started = true;
+  document.getElementById('title').style.display='none';
+  if (SHOT==='cover'){
+    player.x=2460; player.y=680; cart.x=2460; cart.y=680; player.riding=true; cart.dir=1;
+    quest=2; shardCount=5; shards.forEach((s,i)=>s.got=i<5); dayT=.58;
+  } else if (SHOT==='village'){
+    player.x=812; player.y=1748; quest=1; shardCount=2; shards[0].got=shards[1].got=true; dayT=.36;
+    showDialog('Mira the Baker','Ember shards fell in the meadows when the beacon sputtered out. Gather five — they glow like banked coals — then take my cart east.');
+  } else if (SHOT==='ford'){
+    player.x=1540; player.y=1740; cart.x=1540; cart.y=1740; player.riding=true; cart.dir=1;
+    quest=2; shardCount=5; shards.forEach((s,i)=>s.got=i<5); dayT=.5;
+  } else if (SHOT==='beacon'){
+    player.x=3010; player.y=840; cart.x=2920; cart.y=900; cart.dir=1;
+    quest=4; shardCount=5; shards.forEach(s=>s.got=true); beaconLit=true; dayT=.86;
+  }
+  camX=player.x+(SHOT==='cover'?40:SHOT==='beacon'?60:0); camY=player.y-(SHOT==='beacon'?300:30);
+  updateQuestCard();
+}
+stageShot();
+updateQuestCard();
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  update(dt); render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
